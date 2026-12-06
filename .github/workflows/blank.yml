@@ -1,0 +1,41 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak proyek
+        run: unzip -q CMShell.zip
+      - name: Unduh font (Google Fonts, lisensi OFL)
+        run: |
+          FD=CMShell/app/src/main/res/font
+          mkdir -p "$FD"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/google/fonts.git gfonts || true
+          (cd gfonts && git sparse-checkout set ofl/pirataone ofl/khand) || true
+          cp gfonts/ofl/pirataone/PirataOne-Regular.ttf "$FD/pirata_one.ttf" || true
+          cp gfonts/ofl/khand/Khand-Medium.ttf "$FD/khand_medium.ttf" || true
+          cp gfonts/ofl/khand/Khand-Bold.ttf "$FD/khand_bold.ttf" || true
+          for f in pirata_one khand_medium khand_bold; do
+            if [ ! -f "$FD/$f.ttf" ]; then
+              echo "PERINGATAN: $f tidak ditemukan, memakai font cadangan"
+              cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$FD/$f.ttf"
+            fi
+          done
+          ls -la "$FD"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug --stacktrace
+        working-directory: CMShell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CMShell-apk
+          path: CMShell/app/build/outputs/apk/debug/*.apk
